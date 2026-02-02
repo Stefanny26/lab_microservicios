@@ -1,0 +1,145 @@
+services:
+  catalog:
+    build: ./catalog
+    container_name: catalog
+    ports:
+      - "5001:8080"
+    volumes:
+      - catalog_data:/data
+    environment:
+      - DB_PATH=/data/catalog.db
+      - PORT=8080
+    networks:
+      - labnet
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  inventory:
+    build: ./inventory
+    container_name: inventory
+    ports:
+      - "5002:8080"
+    volumes:
+      - inventory_data:/data
+    environment:
+      - DB_PATH=/data/inventory.db
+      - PORT=8080
+    networks:
+      - labnet
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  orders:
+    build: ./orders
+    container_name: orders
+    ports:
+      - "5003:8080"
+    volumes:
+      - orders_data:/data
+    environment:
+      - DB_PATH=/data/orders.db
+      - PORT=8080
+    networks:
+      - labnet
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  payments:
+    build: ./payments
+    container_name: payments
+    ports:
+      - "5004:8080"
+    volumes:
+      - payments_data:/data
+    environment:
+      - DB_PATH=/data/payments.db
+      - PORT=8080
+    networks:
+      - labnet
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  gateway:
+    build: ./gateway
+    container_name: gateway
+    ports:
+      - "5000:8080"
+    environment:
+      - PORT=8080
+    depends_on:
+      - catalog
+      - inventory
+      - orders
+      - payments
+    networks:
+      - labnet
+
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    ports:
+      - "3000:8080"
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000
+    depends_on:
+      - gateway
+    networks:
+      - labnet
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    depends_on:
+      - catalog
+      - inventory
+      - orders
+      - payments
+    networks:
+      - labnet
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - labnet
+
+networks:
+  labnet:
+    driver: bridge
+
+volumes:
+  catalog_data:
+  inventory_data:
+  orders_data:
+  payments_data:
+  prometheus_data:
+  grafana_data:
