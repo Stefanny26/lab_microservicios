@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  demo-cicd-api:
+    image: ghcr.io/stefanny26/lab_microservicios/demo-cicd-api:latest
+    container_name: demo-cicd-api
+    ports:
+      - "5000:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - cicd-network
+
+networks:
+  cicd-network:
+    driver: bridge
